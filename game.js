@@ -117,6 +117,7 @@ function testMenu() {
 }
 
 function quizDraftKey(set, index) {
+  if (tests[set][index] !== secondTeacherTests[set][index]) return 'teacher-latest-set-' + set;
   if (tests[set][index] !== firstTeacherTests[set][index]) return 'teacher-final-set-' + set;
   return (tests[set][index] !== firstUniqueTests[set][index] ? 'revised-set-' : 'unique-set-') + set;
 }
@@ -286,10 +287,11 @@ function puzzle(question, {stage, set, next}) {
       return;
     }
     const entries = currentRecords()[set] ??= [];
-    entries.push({positions: [...positions], revision: 7, date: new Date().toISOString()});
+    entries.push({positions: [...positions], revision: 8, date: new Date().toISOString()});
     delete student().drafts['unique-set-' + set];
     delete student().drafts['revised-set-' + set];
     delete student().drafts['teacher-final-set-' + set];
+    delete student().drafts['teacher-latest-set-' + set];
     save();
     if (entries.length === tests[set].length) {
       chime(entries.every((record, index) => recordScore(record, set, index) === 2));
@@ -315,7 +317,8 @@ function isCorrectAnswer(question, positions) {
 }
 
 function recordQuestion(entry, set, index) {
-  const groups = entry.revision === 7 ? tests : entry.revision === 6 ? firstTeacherTests :
+  const groups = entry.revision === 8 ? tests : entry.revision === 7 ? secondTeacherTests :
+    entry.revision === 6 ? firstTeacherTests :
     entry.revision === 5 ? firstUniqueTests :
     entry.revision === 4 ? mixedTests :
     entry.revision === 3 ? reviewedTests :

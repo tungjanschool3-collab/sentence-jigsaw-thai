@@ -212,9 +212,20 @@ const teacherCorrections = {
   'scene-beach.webp': 'เด็ก|สองคน|ช่วยกัน|เก็บขยะ|พลาสติก|ริมชายหาด|ใส่ถุงดำ|เพื่อ|อนุรักษ์สิ่งแวดล้อม|ให้สะอาด'
 };
 
-const tests = firstTeacherTests.map(group => group.map(question =>
+const secondTeacherTests = firstTeacherTests.map(group => group.map(question =>
   reviseQuestion(question, teacherCorrections[question.image.split('/').at(-1)])
 ));
+
+const latestSentences = {
+  'scene-9.webp': 'เด็กชาย|และเด็กหญิง|เดิน|ไปโรงเรียน|ตามทางเดิน|อย่างระมัดระวัง|แล้ว|โบกมือ|ทักทาย|ด้วยรอยยิ้ม',
+  'scene-2.webp': 'เด็ก ๆ|พากัน|ยกมือไหว้|ทักทาย|คุณครู|ที่ยืนอยู่|หน้าอาคารเรียน|อย่างสุภาพ|พร้อมรอยยิ้ม|ที่สดใส',
+  'scene-1.webp': 'เด็ก ๆ|ร่วมแรง|ร่วมใจกัน|ปลูก|ต้นกล้า|และ|รดน้ำ|ใน|สวน|ของโรงเรียน'
+};
+
+const tests = secondTeacherTests.map(group => group.map(question => {
+  const sentence = latestSentences[question.image.split('/').at(-1)];
+  return sentence ? {...reviseQuestion(question, sentence), alternatives: []} : question;
+}));
 
 const practice = [
   {...fromSentence(source[0], 'นักเรียน|ปลูก|ต้นกล้า', [2, 0, 1]), name: 'ใครทำอะไร', hint: 'ใครเป็นคนปลูกในภาพ?'},
