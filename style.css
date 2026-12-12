@@ -152,3 +152,32 @@ button[hidden]{display:none}
   #join{padding:12px 16px}
   #join h2{margin-bottom:8px}
 }
+
+@property --celebration-angle{
+  syntax:"<angle>";
+  inherits:false;
+  initial-value:0deg;
+}
+@keyframes celebration-lap{
+  to{--celebration-angle:360deg}
+}
+@media screen{
+  .answer-celebration{
+    position:relative;
+    border-color:#1d9776;
+    box-shadow:0 0 18px #27bd8e62;
+  }
+  .answer-celebration::after{
+    content:"";
+    position:absolute;
+    inset:-4px;
+    border-radius:inherit;
+    padding:4px;
+    background:conic-gradient(from var(--celebration-angle),#198269 0%,#24ac87 40%,#b6f4ce 62%,#ffe083 71%,#fff9c2 76%,#43d8a9 84%,#198269 100%);
+    mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+    mask-composite:exclude;
+    pointer-events:none;
+    animation:celebration-lap 3s linear infinite;
+  }
+}
+@media(prefers-reduced-motion:reduce){.answer-celebration::after{animation:none}}

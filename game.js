@@ -6,6 +6,8 @@ let state = {profiles: {}, sound: true};
 try { state = JSON.parse(localStorage.getItem(key)) || state; } catch {}
 let active = null;
 let audio;
+let audioOutput;
+let applause;
 const student = () => state.profiles[active];
 const currentRecords = () => student().uniqueRecords ??= {};
 const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({
@@ -17,27 +19,72 @@ const save = () => {
 };
 const sound = document.querySelector('#sound');
 function soundLabel() { sound.textContent = state.sound ? '🔊 เปิดเสียง' : '🔇 ปิดเสียง'; }
-sound.onclick = () => { state.sound = !state.sound; soundLabel(); save(); };
+sound.onclick = () => {
+  state.sound = !state.sound;
+  if (audioOutput) audioOutput.gain.setValueAtTime(state.sound ? 1 : 0, audio.currentTime);
+  soundLabel();
+  save();
+};
 soundLabel();
+
+function playApplause() {
+  if (!applause) {
+    applause = audio.createBuffer(1, Math.ceil(audio.sampleRate * 1.55), audio.sampleRate);
+    const samples = applause.getChannelData(0);
+    const claps = [0, .08, .16, .24, .30, .38, .44, .49, .58, .65, .70, .78, .85, .92, 1.01, 1.12, 1.22, 1.32];
+    claps.forEach((start, index) => {
+      const offset = Math.round(start * audio.sampleRate);
+      const duration = Math.round((.085 + (index % 3) * .009) * audio.sampleRate);
+      const level = .17 * (1 - start / 2) * (index % 2 ? .85 : 1);
+      for (let i = 0; i < duration; i++) {
+        const time = i / audio.sampleRate;
+        const first = Math.min(time * 950, 1) * Math.exp(-time * 85);
+        const second = time > .012 ? .34 * Math.exp(-(time - .012) * 99) : 0;
+        samples[offset + i] += (Math.random() * 2 - 1) * (first + second) * level;
+      }
+    });
+  }
+  const source = audio.createBufferSource();
+  const band = audio.createBiquadFilter();
+  band.type = 'bandpass';
+  band.frequency.value = 1850;
+  band.Q.value = .65;
+  source.buffer = applause;
+  source.connect(band).connect(audioOutput);
+  source.start();
+}
 
 function chime(correct) {
   if (!state.sound || !window.AudioContext) return;
   try {
-    audio ??= new AudioContext();
-    const now = audio.currentTime;
+    if (!audio) {
+      audio = new AudioContext();
+      audioOutput = audio.createGain();
+      audioOutput.connect(audio.destination);
+    }
     audio.resume().catch(() => {});
-    (correct ? [523, 659, 784] : [330, 247]).forEach((note, index) => {
+    if (correct) {
+      playApplause();
+      return;
+    }
+    const now = audio.currentTime;
+    [330, 247].forEach((note, index) => {
       const oscillator = audio.createOscillator();
       const volume = audio.createGain();
       const start = now + index * 0.13;
       oscillator.frequency.value = note;
       volume.gain.setValueAtTime(0.1, start);
       volume.gain.exponentialRampToValueAtTime(0.001, start + 0.21);
-      oscillator.connect(volume).connect(audio.destination);
+      oscillator.connect(volume).connect(audioOutput);
       oscillator.start(start);
       oscillator.stop(start + 0.22);
     });
   } catch {}
+}
+
+function celebrate(element) {
+  element.classList.add('answer-celebration');
+  chime(true);
 }
 
 function button(id, action) { app.querySelector('#' + id).onclick = action; }
@@ -264,10 +311,10 @@ function puzzle(question, {stage, set, next}) {
     }
     const correct = isCorrectAnswer(question, positions);
     if (training) {
-      chime(correct);
       feedback.className = 'feedback ' + (correct ? 'success' : 'retry');
       feedback.textContent = correct ? '✓ เรียงได้ถูกต้อง' : 'ลองอ่านอีกครั้ง · ' + question.hint;
       if (!correct) {
+        chime(false);
         lives -= 1;
         storeDraft();
         paint();
@@ -277,6 +324,7 @@ function puzzle(question, {stage, set, next}) {
         return;
       }
       passed = true;
+      celebrate(app.querySelector('.board'));
       student().passed = Math.max(student().passed, stage + 1);
       delete student().drafts[draftKey];
       save();
@@ -295,8 +343,9 @@ function puzzle(question, {stage, set, next}) {
     delete student().drafts[draftKey];
     save();
     if (entries.length === tests[set].length) {
-      chime(entries.every((record, index) => recordScore(record, set, index) === 2));
       report(set);
+      if (entries.some((record, index) => recordScore(record, set, index) === 2)) celebrate(app.querySelector('.report'));
+      else chime(false);
     } else {
       passed = true;
       paint();

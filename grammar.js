@@ -163,7 +163,8 @@ function grammarPractice(index, score) {
     if (firstTry && complete) earned = 1;
     firstTry = false;
     selected = null;
-    chime(complete);
+    if (complete) celebrate(board);
+    else chime(false);
     paint();
     feedback.className = 'feedback ' + (complete ? 'success' : 'retry');
     feedback.textContent = (complete ? '✓ แยกถูกครบ · ' : 'ลองแก้ช่องที่ทำเครื่องหมายไว้ · ') + exercise.focus;
