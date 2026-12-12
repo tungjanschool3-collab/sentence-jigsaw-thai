@@ -5,22 +5,35 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>สรุปภาพและเฉลย · จิ๊กซอว์ประโยคจากภาพ ป.6</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&amp;display=swap">
-  <link rel="stylesheet" href="style.css?v=one-per-image">
+  <link rel="stylesheet" href="style.css?v=answer-pin">
   <script defer src="source.js"></script>
   <script defer src="photo-tests.js"></script>
   <script defer src="school-expansion.js"></script><script defer src="questions.js?v=school-expansion"></script>
-  <script defer src="summary.js"></script>
+  <script defer src="summary.js?v=answer-pin"></script>
 </head>
 <body>
   <header><a href="./" class="quiet section-link">← กลับหน้าเกม</a></header>
   <main>
+    <section class="panel answer-gate" id="answer-gate" aria-labelledby="gate-title">
+      <h1 id="gate-title">เข้าสู่หน้าเฉลย</h1>
+      <form id="answer-form">
+        <label for="answer-code">รหัสเข้าหน้าเฉลย
+          <input id="answer-code" type="password" inputmode="numeric" autocomplete="off"
+            maxlength="9" required aria-describedby="answer-message">
+        </label>
+        <p id="answer-message" class="small retry" role="status" aria-live="polite"></p>
+        <button id="answer-submit" class="primary" type="submit">เปิดหน้าเฉลย</button>
+      </form>
+    </section>
+    <div id="summary-content" hidden>
     <section class="panel intro">
       <span class="tag">ภาษาไทย · ป.6</span>
-      <h1>สรุปภาพและเฉลย</h1>
+      <h1 id="summary-title" tabindex="-1">สรุปภาพและเฉลย</h1>
       <p id="summary-count"></p>
       <nav id="summary-links" class="actions" aria-label="เลือกดูตามชุด"></nav>
     </section>
     <div id="answer-list"></div>
+    </div>
   </main>
 </body>
 </html>
