@@ -101,7 +101,7 @@ function practiceMenu() {
 function testMenu() {
   const cards = tests.map(([item], index) => {
     const count = student().records[index]?.length ?? 0;
-    const draft = student().drafts['test-v2-' + index];
+    const draft = student().drafts[testDraftKey(index, count)];
     const status = count === 3 ? '✓ ทำครบแล้ว · ดูผล' :
       count || draft ? 'ทำต่อ · ' + count + '/3 ข้อ' : 'เริ่มทำ';
     return `<button class="card set" data-index="${index}"><img src="${item.image}" alt="" loading="lazy">
@@ -128,9 +128,13 @@ function startTest(set) {
   puzzle(tests[set][next], {set, next});
 }
 
+function testDraftKey(set, index) {
+  return (index < 3 && tests[set][index].words !== revisionTwoTests[set][index].words ? 'test-v3-' : 'test-v2-') + set;
+}
+
 function puzzle(question, {stage, set, next}) {
   const training = stage !== undefined;
-  const draftKey = training ? 'practice-v2-' + stage : 'test-v2-' + set;
+  const draftKey = training ? (stage === 3 ? 'practice-v3-' : 'practice-v2-') + stage : testDraftKey(set, next);
   const initial = () => question.answer.map((id, index) => question.locks.includes(index) ? id : null);
   const draft = student().drafts[draftKey];
   let positions = training ? draft?.positions ?? initial() : draft ?? initial();
@@ -255,7 +259,8 @@ function puzzle(question, {stage, set, next}) {
       feedback.textContent = 'วางป้ายให้ครบทุกช่องก่อนส่ง';
       return;
     }
-    const correct = positions.every((id, index) => id === question.answer[index]);
+    const correct = [question.answer, ...(question.alternatives ?? [])]
+      .some(answer => positions.every((id, index) => id === answer[index]));
     if (training) {
       chime(correct);
       feedback.className = 'feedback ' + (correct ? 'success' : 'retry');
@@ -281,7 +286,7 @@ function puzzle(question, {stage, set, next}) {
       return;
     }
     student().records[set] ??= [];
-    student().records[set].push({positions: [...positions], score: correct ? 2 : 0, revision: 2, date: new Date().toISOString()});
+    student().records[set].push({positions: [...positions], score: correct ? 2 : 0, revision: 3, date: new Date().toISOString()});
     delete student().drafts[draftKey];
     save();
     if (next === 2) {
@@ -301,7 +306,7 @@ function puzzle(question, {stage, set, next}) {
 }
 
 function answerText(question, order) {
-  return escapeHtml(order.map(id => question.words[id]).join(' '));
+  return escapeHtml(order.map(id => question.words[id]).join('').replace(/ๆ(?=\S)/g, 'ๆ '));
 }
 
 function report(onlySet) {
@@ -326,11 +331,12 @@ function report(onlySet) {
     ${shown.map(index => `<section class="report-set"><h2>ชุดที่ ${index + 1} · ${tests[index][0].title}</h2>
       <img src="${tests[index][0].image}" alt="ภาพประกอบเรื่อง${tests[index][0].title}">
       ${person.records[index].map((entry, j) => {
-        const question = (entry.revision === 2 ? tests : previousTests)[index][j];
+        const questionSet = entry.revision === 3 ? tests : entry.revision === 2 ? revisionTwoTests : previousTests;
+        const question = questionSet[index][j];
         return `<div class="review"><h3>ข้อ ${j + 1} · ${entry.score}/2 คะแนน · ${entry.score ? 'ถูกต้อง' : 'ควรทบทวน'}</h3>
           <p class="small">${question.origin} · ${date(entry)}</p>
           <p><strong>คำตอบที่ส่ง</strong> ${answerText(question, entry.positions)}</p>
-          <p><strong>เฉลย</strong> ${answerText(question, question.answer)}</p></div>`;
+          <p><strong>ตัวอย่างเฉลย</strong> ${answerText(question, question.answer)}</p></div>`;
       }).join('')}</section>`).join('')}</article>`);
   button('back', testMenu);
   button('all', () => report());
