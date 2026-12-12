@@ -52,9 +52,9 @@ function page(markup) {
 document.querySelector('#home').onclick = () => active ? menu() : login();
 
 function login() {
-  page(`<section class="welcome"><div class="hero"><span class="tag">ภาษาไทย · ป.6</span>
-    <h1>จิ๊กซอว์<br>ประโยคจากภาพ</h1><p>ดูภาพ ลากป้ายคำ แล้วต่อเป็นประโยค</p>
-    <div class="demo"><span>นักเรียน</span><span>ปลูก</span><span>ต้นกล้า</span></div></div>
+  page(`<section class="welcome">
+    <h1 class="welcome-banner"><img src="assets/nong-tor-kham-cover.webp" width="1672" height="941"
+      alt="น้องต่อคำ พาต่อประโยค เกมภาษาไทย ป.6 ดูภาพแล้วเรียงคำให้เป็นประโยค" fetchpriority="high"></h1>
     <form class="panel" id="join"><h2>เริ่มเล่น</h2>
     <label>ชื่อ–นามสกุล <input name="name" maxlength="90" required autocomplete="off"></label>
     <div class="fields"><label>ชั้น <input name="room" maxlength="24" placeholder="ป.6/1"></label>
