@@ -117,11 +117,14 @@ function startTest(set) {
 
 function puzzle(question, {stage, set, next}) {
   const training = stage !== undefined;
-  const draftKey = training ? 'stage-' + stage : 'test-' + set;
+  const draftKey = training ? 'practice-v2-' + stage : 'test-v2-' + set;
   const initial = () => question.answer.map((id, index) => question.locks.includes(index) ? id : null);
-  let positions = student().drafts[draftKey] ?? initial();
+  const draft = student().drafts[draftKey];
+  let positions = training ? draft?.positions ?? initial() : draft ?? initial();
+  let lives = draft?.lives ?? 3;
+  let helps = draft?.helps ?? 3;
   let picked = null;
-  let passed = false;
+  let passed = training && lives === 0;
   page(`<button id="back" class="quiet">← ${training ? 'ด่านฝึก' : 'เลือกชุดทดสอบ'}</button>
     <div class="puzzle"><section class="panel scene"><span class="tag">${training ? 'ด่านฝึก ' + (stage + 1) : 'ชุดที่ ' + (set + 1) + ' · ข้อ ' + (next + 1) + '/3'}</span>
     <h1>${training ? question.name : question.title}</h1>
@@ -129,6 +132,10 @@ function puzzle(question, {stage, set, next}) {
     ${training ? '' : `<p class="small">${question.origin}</p>`}</section>
     <section class="panel board"><h2>เรียงป้ายคำให้ตรงกับภาพ</h2>
     <p>ลากป้ายหรือคลิกป้ายแล้วเลือกช่อง ${question.locks.length ? 'ช่อง 🔒 มีคำกำหนดไว้แล้ว' : ''}</p>
+    ${training ? `<div class="game-tools"><span id="lives" role="status"></span>
+    <button id="help" type="button">✨ เติมคำ</button></div>
+    <details id="solution" hidden><summary>ดูเฉลยประโยค</summary>
+    <p>${answerText(question, question.answer)}</p></details>` : ''}
     <div id="slots" class="slots" aria-label="ช่องคำตอบ"></div>
     <h3>ป้ายคำ</h3><div id="bank" class="bank" aria-label="กองป้ายคำ"></div>
     <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
@@ -143,10 +150,19 @@ function puzzle(question, {stage, set, next}) {
   const reset = app.querySelector('#reset');
   const label = id => `<small>${id + 1}</small> ${escapeHtml(question.words[id])}`;
 
+  const help = app.querySelector('#help');
+  const solution = app.querySelector('#solution');
+
   function paint() {
+    if (training) {
+      app.querySelector('#lives').textContent = '❤️'.repeat(lives) + ' ชีวิต ' + lives + '/3';
+      help.textContent = '✨ เติมคำ (' + helps + '/3)';
+      help.disabled = passed || helps === 0 || positions.every((id, index) => id === question.answer[index]);
+      solution.hidden = !passed;
+    }
     slots.innerHTML = positions.map((id, index) => {
       const locked = question.locks.includes(index);
-      return `<button class="slot ${picked !== null && picked === id ? 'picked' : ''}" data-index="${index}"
+      return `<button class="slot ${id !== null ? "filled tone-" + id % 4 : ""} ${locked ? "locked" : ""} ${picked !== null && picked === id ? 'picked' : ''}" data-index="${index}"
         aria-label="ลำดับที่ ${index + 1} ${id === null ? 'ว่าง' : escapeHtml(question.words[id])}"
         ${locked || passed ? 'disabled' : ''}><span class="ordinal">${index + 1}${locked ? ' 🔒' : ''}</span>
         <span ${id !== null && !locked && !passed ? 'draggable="true" data-word="' + id + '"' : ''}>${id === null ? 'วางป้าย' : label(id)}</span></button>`;
@@ -181,7 +197,7 @@ function puzzle(question, {stage, set, next}) {
     if (target !== null) slots.querySelector('[data-index="' + target + '"]').focus();
   }
   function storeDraft() {
-    student().drafts[draftKey] = positions;
+    student().drafts[draftKey] = training ? {positions, lives, helps} : positions;
     save();
     feedback.textContent = '';
     feedback.className = 'feedback';
@@ -201,6 +217,26 @@ function puzzle(question, {stage, set, next}) {
     if (slot || event.target.closest('#bank')) move(Number(word), slot ? Number(slot.dataset.index) : null);
   };
   reset.onclick = () => { positions = initial(); picked = null; storeDraft(); paint(); };
+  function showRestart() {
+    passed = true;
+    paint();
+    reset.disabled = true;
+    feedback.className = 'feedback retry';
+    feedback.textContent = 'หมดชีวิตแล้ว ดูเฉลยเพื่อทบทวน แล้วเริ่มด่านนี้ใหม่ได้เลย';
+    send.textContent = 'เริ่มด่านนี้ใหม่ ↻';
+    send.onclick = () => {
+      delete student().drafts[draftKey];
+      save();
+      puzzle(question, {stage});
+    };
+  }
+  if (training) help.onclick = () => {
+    const index = question.answer.findIndex((id, position) => positions[position] !== id);
+    if (passed || helps === 0 || index < 0) return;
+    helps -= 1;
+    move(question.answer[index], index);
+    feedback.textContent = 'เติมคำในช่องที่ ' + (index + 1) + ' แล้ว · เหลือตัวช่วย ' + helps + ' ครั้ง';
+  };
   send.onclick = () => {
     if (positions.includes(null)) {
       feedback.textContent = 'วางป้ายให้ครบทุกช่องก่อนส่ง';
@@ -211,7 +247,15 @@ function puzzle(question, {stage, set, next}) {
       chime(correct);
       feedback.className = 'feedback ' + (correct ? 'success' : 'retry');
       feedback.textContent = correct ? '✓ เรียงได้ถูกต้อง' : 'ลองอ่านอีกครั้ง · ' + question.hint;
-      if (!correct) return;
+      if (!correct) {
+        lives -= 1;
+        storeDraft();
+        paint();
+        if (lives === 0) { showRestart(); return; }
+        feedback.className = 'feedback retry';
+        feedback.textContent = 'ยังเรียงไม่ถูก · เหลือ ' + lives + ' ชีวิต · ' + question.hint;
+        return;
+      }
       passed = true;
       student().passed = Math.max(student().passed, stage + 1);
       delete student().drafts[draftKey];
@@ -224,7 +268,7 @@ function puzzle(question, {stage, set, next}) {
       return;
     }
     student().records[set] ??= [];
-    student().records[set].push({positions: [...positions], score: correct ? 2 : 0, date: new Date().toISOString()});
+    student().records[set].push({positions: [...positions], score: correct ? 2 : 0, revision: 2, date: new Date().toISOString()});
     delete student().drafts[draftKey];
     save();
     if (next === 2) {
@@ -239,7 +283,12 @@ function puzzle(question, {stage, set, next}) {
       send.onclick = () => startTest(set);
     }
   };
-  paint();
+  if (training && lives === 0) showRestart();
+  else paint();
+}
+
+function answerText(question, order) {
+  return escapeHtml(order.map(id => question.words[id]).join(' '));
 }
 
 function report(onlySet) {
@@ -250,7 +299,6 @@ function report(onlySet) {
   const sum = index => person.records[index].reduce((total, entry) => total + entry.score, 0);
   const total = shown.reduce((value, index) => value + sum(index), 0);
   const date = entry => new Intl.DateTimeFormat('th-TH', {dateStyle: 'medium', timeStyle: 'short'}).format(new Date(entry.date));
-  const sentence = (question, order) => escapeHtml(order.map(id => question.words[id]).join(' '));
   page(`<div class="actions screen-only"><button id="back" class="quiet">← เลือกชุดทดสอบ</button>
     <button id="all" class="quiet">ดูผลทุกชุด</button>
     <button id="print" class="primary" ${allowed ? '' : 'disabled'}>พิมพ์ / บันทึก PDF</button></div>
@@ -265,11 +313,11 @@ function report(onlySet) {
     ${shown.map(index => `<section class="report-set"><h2>ชุดที่ ${index + 1} · ${tests[index][0].title}</h2>
       <img src="${tests[index][0].image}" alt="ภาพประกอบเรื่อง${tests[index][0].title}">
       ${person.records[index].map((entry, j) => {
-        const question = tests[index][j];
+        const question = (entry.revision === 2 ? tests : previousTests)[index][j];
         return `<div class="review"><h3>ข้อ ${j + 1} · ${entry.score}/2 คะแนน · ${entry.score ? 'ถูกต้อง' : 'ควรทบทวน'}</h3>
           <p class="small">${question.origin} · ${date(entry)}</p>
-          <p><strong>คำตอบที่ส่ง</strong> ${sentence(question, entry.positions)}</p>
-          <p><strong>เฉลย</strong> ${sentence(question, question.answer)}</p></div>`;
+          <p><strong>คำตอบที่ส่ง</strong> ${answerText(question, entry.positions)}</p>
+          <p><strong>เฉลย</strong> ${answerText(question, question.answer)}</p></div>`;
       }).join('')}</section>`).join('')}</article>`);
   button('back', testMenu);
   button('all', () => report());
