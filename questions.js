@@ -81,10 +81,17 @@ function reviseQuestion(question, sentence) {
 }
 
 const worksheet = source.map((question, index) => reviseQuestion(question, revisedExamples[index]));
-const tests = previousTests.map((group, index) => [
+const worksheetTests = previousTests.map((group, index) => [
   {...worksheet[index], origin: 'ปรับถ้อยคำจากใบงานแนบ'},
   ...group.slice(1).map((question, j) => reviseQuestion(question, revisedExtensions[index + '-' + j]))
 ]);
+
+const tests = [...worksheetTests, ...photoTests.map(scene =>
+  scene.prompts.map(([sentence, locks], index) => ({
+    ...fromSentence(scene, sentence, photoTileOrders[index], locks),
+    origin: 'โจทย์แต่งจากภาพสี'
+  }))
+)];
 
 const practice = [
   {...fromSentence(source[0], 'นักเรียน|ปลูก|ต้นกล้า', [2, 0, 1]), name: 'ใครทำอะไร', hint: 'ใครเป็นคนปลูกในภาพ?'},

@@ -80,7 +80,7 @@ function menu() {
     <h1>พร้อมต่อประโยคหรือยัง?</h1><p>สวัสดี ${escapeHtml(student().name)} เลือกกิจกรรมที่อยากทำได้เลย</p></section>
     <div class="grid menu">
     <button id="grammar" class="card"><span>📖</span><strong>เรียนรู้และแยกประโยค</strong><small>ตัวอย่าง 6 ส่วน · แบบฝึก 5 ข้อ</small></button><button id="practice" class="card"><span>🧩</span><strong>ฝึกต่อประโยค</strong><small>ผ่านแล้ว ${student().passed} / 4 ด่าน</small></button>
-    <button id="tests" class="card"><span>📝</span><strong>เลือกชุดทดสอบ</strong><small>ทำครบแล้ว ${completed} / 10 ชุด</small></button>
+    <button id="tests" class="card"><span>📝</span><strong>เลือกชุดทดสอบ</strong><small>ทำครบแล้ว ${completed} / ${tests.length} ชุด</small></button>
     <button id="results" class="card"><span>📊</span><strong>ดูผลของฉัน</strong><small>ดูคะแนนและพิมพ์รายงาน PDF</small></button></div>
     <button id="exit" class="quiet">จบการใช้งาน</button>`);
   button('grammar', grammarLesson);
@@ -99,15 +99,28 @@ function practiceMenu() {
 }
 
 function testMenu() {
-  page(`<button id="back" class="quiet">← หน้าหลัก</button><h1>เลือกชุดทดสอบ</h1><p>เลือกได้ 10 ชุด ชุดละ 3 ข้อ</p>
-    <div class="grid">${tests.map(([item], index) => {
-      const count = student().records[index]?.length ?? 0;
-      return `<button class="card set" data-index="${index}"><img src="${item.image}" alt="" loading="lazy">
-        <small>ชุดที่ ${index + 1}</small><strong>${item.title}</strong><small>${count === 3 ? '✓ ทำครบแล้ว · ดูผล' : count || student().drafts['test-' + index] ? 'ทำต่อ · ' + count + '/3 ข้อ' : 'เริ่มทำ'}</small></button>`;
-    }).join('')}</div>`);
+  const cards = tests.map(([item], index) => {
+    const count = student().records[index]?.length ?? 0;
+    const draft = student().drafts['test-v2-' + index];
+    const status = count === 3 ? '✓ ทำครบแล้ว · ดูผล' :
+      count || draft ? 'ทำต่อ · ' + count + '/3 ข้อ' : 'เริ่มทำ';
+    return `<button class="card set" data-index="${index}"><img src="${item.image}" alt="" loading="lazy">
+      <small>ชุดที่ ${index + 1}</small><strong>${item.title}</strong><small>${status}</small></button>`;
+  });
+  page(`<button id="back" class="quiet">← หน้าหลัก</button><h1>เลือกชุดทดสอบ</h1>
+    <p>${tests.length} ชุด ชุดละ 3 ข้อ</p>
+    <nav class="actions" aria-label="หมวดชุดทดสอบ">
+      <a class="quiet section-link" href="#worksheet-tests">ภาพจากใบงาน</a>
+      <a class="quiet section-link" href="#photo-tests">ภาพสีชุดใหม่ ↓</a>
+    </nav>
+    <section id="worksheet-tests"><h2>ภาพจากใบงาน</h2>
+      <div class="grid">${cards.slice(0, worksheetTests.length).join('')}</div></section>
+    <section id="photo-tests"><h2>ภาพสีชุดใหม่</h2>
+      <div class="grid">${cards.slice(worksheetTests.length).join('')}</div></section>`);
   button('back', menu);
   items('.set', startTest);
 }
+
 
 function startTest(set) {
   const next = student().records[set]?.length ?? 0;
@@ -302,7 +315,7 @@ function report(onlySet) {
   page(`<div class="actions screen-only"><button id="back" class="quiet">← เลือกชุดทดสอบ</button>
     <button id="all" class="quiet">ดูผลทุกชุด</button>
     <button id="print" class="primary" ${allowed ? '' : 'disabled'}>พิมพ์ / บันทึก PDF</button></div>
-    ${onlySet === undefined && !allowed ? '<p class="screen-only">ทำครบทั้ง 10 ชุดเพื่อออกรายงานรวม หรือเปิดรายงานรายชุดที่ทำครบแล้ว</p>' : ''}
+    ${onlySet === undefined && !allowed ? `<p class="screen-only">ทำครบทั้ง ${tests.length} ชุดเพื่อออกรายงานรวม หรือเปิดรายงานรายชุดที่ทำครบแล้ว</p>` : ''}
     <article class="panel report ${onlySet === undefined ? 'report-all' : ''}"><div class="report-head">${person.school ? `<p><strong>${escapeHtml(person.school)}</strong></p>` : ''}<p>กลุ่มสาระการเรียนรู้ภาษาไทย · ชั้นประถมศึกษาปีที่ 6</p>
     <h1>รายงานผลการเรียงประโยคจากภาพ</h1><p>${onlySet === undefined ? 'สรุปทุกชุดที่ทำครบ' : 'รายงานชุดที่ ' + (onlySet + 1)}</p></div>
     <p><strong>ชื่อ–นามสกุล</strong> ${escapeHtml(person.name)} &nbsp; <strong>ชั้น</strong> ${escapeHtml(person.room || '—')} &nbsp;

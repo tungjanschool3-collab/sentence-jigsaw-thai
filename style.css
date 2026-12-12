@@ -97,3 +97,4 @@ button[hidden]{display:none}
 .grammar-slot span[draggable]{cursor:grab}
 .grammar-slot span[draggable]:active,.tile[draggable]:active{cursor:grabbing}
 #grammar-bank{margin-bottom:14px}
+.section-link{border-radius:13px;padding:8px 14px;font-weight:700;text-decoration:none}
