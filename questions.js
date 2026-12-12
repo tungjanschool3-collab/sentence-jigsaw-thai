@@ -137,13 +137,36 @@ function reviewedQuestion(question, key) {
   return alternate ? {...revised, alternatives: [alternate.map(position => revised.answer[position])]} : revised;
 }
 
-const tests = revisionTwoTests.map((group, set) => group.map((question, index) =>
+const reviewedTests = revisionTwoTests.map((group, set) => group.map((question, index) =>
   reviewedQuestion(question, (set + 1) + '.' + (index + 1))
 ));
+
+const gardenSentences = [
+  'นักเรียนสองคน|ช่วยกัน|ดูแล|แปลงผัก|ของโรงเรียน |คนหนึ่ง|รดน้ำ|ส่วนอีกคนหนึ่ง|เก็บผัก|ใส่ตะกร้า',
+  'นักเรียน|ช่วยกัน|รดน้ำ|ผัก|ในแปลง|ของโรงเรียน|และ|เก็บ|ผักที่โตแล้ว|ใส่ตะกร้า',
+  'ผัก|ที่ปลูก|ใน|แปลงเกษตร|ของโรงเรียน|ได้รับน้ำ|จาก|บัวรดน้ำ|ที่|เด็กชายถืออยู่'
+];
+
+// Rotate scenes within each collection so each set has three distinct pictures.
+function mixTestScenes(groups) {
+  return groups.map((group, set) => group.map((_, index) => {
+    const question = groups[(set + index) % groups.length][index];
+    if (question.image !== 'assets/scene-7.webp') return question;
+    return {
+      ...reviseQuestion(question, gardenSentences[index]),
+      image: 'assets/scene-vegetable-garden.webp'
+    };
+  }));
+}
+
+const tests = [
+  ...mixTestScenes(reviewedTests.slice(0, worksheetTests.length)),
+  ...mixTestScenes(reviewedTests.slice(worksheetTests.length))
+];
 
 const practice = [
   {...fromSentence(source[0], 'นักเรียน|ปลูก|ต้นกล้า', [2, 0, 1]), name: 'ใครทำอะไร', hint: 'ใครเป็นคนปลูกในภาพ?'},
   {...fromSentence(source[0], 'นักเรียน|ปลูก|ต้นกล้า|ในแปลงปลูก|ของโรงเรียน', [3, 1, 4, 0, 2]), name: 'จับคำให้เข้าคู่', hint: 'คำว่า “ของโรงเรียน” บอกว่าแปลงปลูกเป็นของใคร'},
   {...fromSentence(source[7], 'เด็กสองคน|นั่งพัก|บนเสื่อ|ใต้ต้นไม้|แล้ว|กินอาหารว่าง|และดื่มน้ำ', [4, 2, 6, 0, 5, 1, 3]), name: 'เรียงตามภาพ', hint: 'เด็ก ๆ นั่งที่ไหน ก่อนกินอาหารว่าง?'},
-  {...tests[3][0], name: 'ล็อกหมุดก่อนเรียง', hint: 'คำไหนต้องอยู่หน้า “มาใช้ใหม่” เพื่อบอกจุดประสงค์?'}
+  {...reviewedTests[3][0], name: 'ล็อกหมุดก่อนเรียง', hint: 'คำไหนต้องอยู่หน้า “มาใช้ใหม่” เพื่อบอกจุดประสงค์?'}
 ];
