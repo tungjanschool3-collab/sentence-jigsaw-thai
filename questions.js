@@ -159,14 +159,26 @@ function mixTestScenes(groups) {
   }));
 }
 
-const tests = [
+const mixedTests = [
   ...mixTestScenes(reviewedTests.slice(0, worksheetTests.length)),
   ...mixTestScenes(reviewedTests.slice(worksheetTests.length))
 ];
 
+const gardenQuestion = mixTestScenes([reviewedTests[6]])[0][0];
+
+const uniqueQuestions = reviewedTests.map(([question], index) => {
+  if (index === 0) return reviewedTests[0][1];
+  if (index === 6) return gardenQuestion;
+  return question;
+});
+
+const tests = Array.from({length: uniqueQuestions.length / 3}, (_, index) =>
+  uniqueQuestions.slice(index * 3, index * 3 + 3)
+);
+
 const practice = [
   {...fromSentence(source[0], 'นักเรียน|ปลูก|ต้นกล้า', [2, 0, 1]), name: 'ใครทำอะไร', hint: 'ใครเป็นคนปลูกในภาพ?'},
-  {...fromSentence(tests[6][0], 'นักเรียน|รดน้ำ|ผัก|ในแปลงเกษตร|ของโรงเรียน', [3, 1, 4, 0, 2]), name: 'จับคำให้เข้าคู่', hint: 'คำว่า “ของโรงเรียน” บอกว่าแปลงเกษตรเป็นของใคร'},
+  {...fromSentence(gardenQuestion, 'นักเรียน|รดน้ำ|ผัก|ในแปลงเกษตร|ของโรงเรียน', [3, 1, 4, 0, 2]), name: 'จับคำให้เข้าคู่', hint: 'คำว่า “ของโรงเรียน” บอกว่าแปลงเกษตรเป็นของใคร'},
   {...fromSentence(source[7], 'เด็กสองคน|นั่งพัก|บนเสื่อ|ใต้ต้นไม้|แล้ว|กินอาหารว่าง|และดื่มน้ำ', [4, 2, 6, 0, 5, 1, 3]), name: 'เรียงตามภาพ', hint: 'เด็ก ๆ นั่งที่ไหน ก่อนกินอาหารว่าง?'},
   {...reviewedTests[3][0], name: 'ล็อกหมุดก่อนเรียง', hint: 'คำไหนต้องอยู่หน้า “มาใช้ใหม่” เพื่อบอกจุดประสงค์?'}
 ];

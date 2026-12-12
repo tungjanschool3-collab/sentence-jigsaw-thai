@@ -36,7 +36,7 @@ function grammarLesson() {
 
 function grammarPractice(index, score) {
   const exercise = grammarExercises[index];
-  const scene = exercise.scene === 6 ? tests[6][0] : source[exercise.scene];
+  const scene = exercise.scene === 6 ? gardenQuestion : source[exercise.scene];
   const roles = sentenceParts.map((_, role) => role);
   for (let i = roles.length - 1; i > 0; i--) {
     const swap = Math.floor(Math.random() * (i + 1));

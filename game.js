@@ -7,6 +7,7 @@ try { state = JSON.parse(localStorage.getItem(key)) || state; } catch {}
 let active = null;
 let audio;
 const student = () => state.profiles[active];
+const currentRecords = () => student().uniqueRecords ??= {};
 const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({
   '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
 }[char]));
@@ -74,7 +75,7 @@ function login() {
 }
 
 function menu() {
-  const records = Object.values(student().records);
+  const records = Object.values(currentRecords());
   const completed = records.filter(entries => entries.length === 3).length;
   page(`<section class="panel intro"><span class="tag">ห้องเรียนภาษาไทย</span>
     <h1>พร้อมต่อประโยคหรือยัง?</h1><p>สวัสดี ${escapeHtml(student().name)} เลือกกิจกรรมที่อยากทำได้เลย</p></section>
@@ -99,51 +100,31 @@ function practiceMenu() {
 }
 
 function testMenu() {
-  const cards = tests.map(([item], index) => {
-    const count = student().records[index]?.length ?? 0;
-    const legacy = usesLegacySet(index);
-    const draft = student().drafts[testDraftKey(index, count, legacy)];
-    const status = count === 3 ? '✓ ทำครบแล้ว · ดูผล' :
-      count || draft ? 'ทำต่อ · ' + count + '/3 ข้อ' : 'เริ่มทำ';
-    return `<button class="card set" data-index="${index}"><img src="${item.image}" alt="" loading="lazy">
-      <small>ชุดที่ ${index + 1}</small><strong>${legacy ? item.title : "เริ่มจาก" + item.title}</strong><small>${status}</small></button>`;
+  const cards = tests.map((group, index) => {
+    const count = currentRecords()[index]?.length ?? 0;
+    const draft = student().drafts['unique-set-' + index];
+    const status = count === group.length ? '✓ ทำครบแล้ว · ดูผล' :
+      count || draft ? 'ทำต่อ · ' + count + '/' + group.length + ' ข้อ' : 'เริ่มทำ';
+    return `<button class="card set" data-index="${index}"><img src="${group[0].image}" alt="" loading="lazy">
+      <small>ชุดที่ ${index + 1}</small><strong>${group.map(question => question.title).join(' · ')}</strong>
+      <small>${status}</small></button>`;
   });
   page(`<button id="back" class="quiet">← หน้าหลัก</button><h1>เลือกชุดทดสอบ</h1>
-    <p>${tests.length} ชุด ชุดละ 3 ข้อ · ชุดที่เริ่มใหม่ใช้ภาพต่างกันทุกข้อ</p>
-    <nav class="actions" aria-label="หมวดชุดทดสอบ">
-      <a class="quiet section-link" href="#worksheet-tests">ภาพจากใบงาน</a>
-      <a class="quiet section-link" href="#photo-tests">ภาพสีชุดใหม่ ↓</a>
-    </nav>
-    <section id="worksheet-tests"><h2>ภาพจากใบงาน</h2>
-      <div class="grid">${cards.slice(0, worksheetTests.length).join('')}</div></section>
-    <section id="photo-tests"><h2>ภาพสีชุดใหม่</h2>
-      <div class="grid">${cards.slice(worksheetTests.length).join('')}</div></section>`);
+    <p>${tests.length} ชุด ชุดละ 3 ข้อ · ใช้ภาพละ 1 ข้อ</p>
+    <div class="grid">${cards.join('')}</div>`);
   button('back', menu);
   items('.set', startTest);
 }
 
-
-function usesLegacySet(set) {
-  const first = student().records[set]?.[0];
-  return Boolean(first && first.revision !== 4);
-}
-
 function startTest(set) {
-  const next = student().records[set]?.length ?? 0;
-  if (next === 3) { report(set); return; }
-  const legacy = usesLegacySet(set);
-  puzzle((legacy ? reviewedTests : tests)[set][next], {set, next, legacy});
+  const next = currentRecords()[set]?.length ?? 0;
+  if (next === tests[set].length) { report(set); return; }
+  puzzle(tests[set][next], {set, next});
 }
 
-function testDraftKey(set, index, legacy) {
-  if (!legacy) return 'test-v4-' + set;
-  return (index < 3 && reviewedTests[set][index].words !== revisionTwoTests[set][index].words
-    ? 'test-v3-' : 'test-v2-') + set;
-}
-
-function puzzle(question, {stage, set, next, legacy}) {
+function puzzle(question, {stage, set, next}) {
   const training = stage !== undefined;
-  const draftKey = training ? (stage === 1 || stage === 3 ? 'practice-v3-' : 'practice-v2-') + stage : testDraftKey(set, next, legacy);
+  const draftKey = training ? (stage === 1 || stage === 3 ? 'practice-v3-' : 'practice-v2-') + stage : 'unique-set-' + set;
   const initial = () => question.answer.map((id, index) => question.locks.includes(index) ? id : null);
   const draft = student().drafts[draftKey];
   const savedPositions = training ? draft?.positions : draft;
@@ -299,14 +280,12 @@ function puzzle(question, {stage, set, next, legacy}) {
         ? puzzle(practice[stage + 1], {stage: stage + 1}) : testMenu();
       return;
     }
-    student().records[set] ??= [];
-    student().records[set].push({positions: [...positions], score: correct ? 2 : 0, revision: legacy ? 3 : 4, date: new Date().toISOString()});
-    delete student().drafts['test-v2-' + set];
-    delete student().drafts['test-v3-' + set];
-    delete student().drafts['test-v4-' + set];
+    const entries = currentRecords()[set] ??= [];
+    entries.push({positions: [...positions], revision: 5, date: new Date().toISOString()});
+    delete student().drafts[draftKey];
     save();
-    if (next === 2) {
-      chime(student().records[set].every((record, index) => recordScore(record, set, index) === 2));
+    if (entries.length === tests[set].length) {
+      chime(entries.every((record, index) => recordScore(record, set, index) === 2));
       report(set);
     } else {
       passed = true;
@@ -329,7 +308,8 @@ function isCorrectAnswer(question, positions) {
 }
 
 function recordQuestion(entry, set, index) {
-  const groups = entry.revision === 4 ? tests : entry.revision === 3 ? reviewedTests :
+  const groups = entry.revision === 5 ? tests : entry.revision === 4 ? mixedTests :
+    entry.revision === 3 ? reviewedTests :
     entry.revision === 2 ? revisionTwoTests : previousTests;
   return groups[set][index];
 }
@@ -342,27 +322,30 @@ function answerText(question, order) {
   return escapeHtml(order.map(id => question.words[id]).join('').replace(/ๆ(?=\S)/g, 'ๆ '));
 }
 
-function report(onlySet) {
+function report(onlySet, archive = false) {
   const person = student();
-  const complete = Object.keys(person.records).map(Number).filter(index => person.records[index].length === 3);
-  const shown = onlySet === undefined ? complete : [onlySet];
-  const allowed = onlySet === undefined ? complete.length === tests.length : complete.includes(onlySet);
-  const sum = index => person.records[index].reduce((total, entry, j) => total + recordScore(entry, index, j), 0);
+  const records = archive ? person.records : currentRecords();
+  const complete = Object.keys(records).map(Number).filter(index => records[index].length === 3);
+  const shown = archive ? Object.keys(records).map(Number) : onlySet === undefined ? complete : [onlySet];
+  const allowed = archive ? shown.length > 0 : onlySet === undefined ? complete.length === tests.length : complete.includes(onlySet);
+  const sum = index => records[index].reduce((total, entry, j) => total + recordScore(entry, index, j), 0);
   const total = shown.reduce((value, index) => value + sum(index), 0);
+  const maximum = shown.reduce((value, index) => value + records[index].length * 2, 0);
   const date = entry => new Intl.DateTimeFormat('th-TH', {dateStyle: 'medium', timeStyle: 'short'}).format(new Date(entry.date));
   page(`<div class="actions screen-only"><button id="back" class="quiet">← เลือกชุดทดสอบ</button>
-    <button id="all" class="quiet">ดูผลทุกชุด</button>
+    <button id="all" class="quiet">ดูผลชุดปัจจุบัน</button>
+    ${!archive && Object.keys(person.records).length ? '<button id="archive" class="quiet">ประวัติชุดเดิม</button>' : ''}
     <button id="print" class="primary" ${allowed ? '' : 'disabled'}>พิมพ์ / บันทึก PDF</button></div>
-    ${onlySet === undefined && !allowed ? `<p class="screen-only">ทำครบทั้ง ${tests.length} ชุดเพื่อออกรายงานรวม หรือเปิดรายงานรายชุดที่ทำครบแล้ว</p>` : ''}
+    ${!archive && onlySet === undefined && !allowed ? `<p class="screen-only">ทำครบทั้ง ${tests.length} ชุดเพื่อออกรายงานรวม หรือเปิดรายงานรายชุดที่ทำครบแล้ว</p>` : ''}
     <article class="panel report ${onlySet === undefined ? 'report-all' : ''}"><div class="report-head">${person.school ? `<p><strong>${escapeHtml(person.school)}</strong></p>` : ''}<p>กลุ่มสาระการเรียนรู้ภาษาไทย · ชั้นประถมศึกษาปีที่ 6</p>
-    <h1>รายงานผลการเรียงประโยคจากภาพ</h1><p>${onlySet === undefined ? 'สรุปทุกชุดที่ทำครบ' : 'รายงานชุดที่ ' + (onlySet + 1)}</p></div>
+    <h1>รายงานผลการเรียงประโยคจากภาพ</h1><p>${archive ? 'ประวัติจากชุดเดิม' : onlySet === undefined ? 'สรุปทุกชุดที่ทำครบ' : 'รายงานชุดที่ ' + (onlySet + 1)}</p></div>
     <p><strong>ชื่อ–นามสกุล</strong> ${escapeHtml(person.name)} &nbsp; <strong>ชั้น</strong> ${escapeHtml(person.room || '—')} &nbsp;
     <strong>เลขที่</strong> ${escapeHtml(person.number || '—')}</p>
-    <p class="score">คะแนนรวม ${total} / ${shown.length * 6}</p>
-    ${shown.length ? `<table><thead><tr><th>ชุด</th><th>ภาพแรก</th><th>คะแนน / 6</th></tr></thead><tbody>
-    ${shown.map(index => `<tr><td>${index + 1}</td><td>${tests[index][0].title}</td><td>${sum(index)}</td></tr>`).join('')}</tbody></table>` : '<p>ยังไม่มีชุดที่ทำครบ</p>'}
+    <p class="score">คะแนนรวม ${total} / ${maximum}</p>
+    ${shown.length ? `<table><thead><tr><th>ชุด</th><th>ภาพแรก</th><th>คะแนน</th></tr></thead><tbody>
+    ${shown.map(index => `<tr><td>${index + 1}</td><td>${recordQuestion(records[index][0], index, 0).title}</td><td>${sum(index)} / ${records[index].length * 2}</td></tr>`).join('')}</tbody></table>` : '<p>ยังไม่มีชุดที่ทำครบ</p>'}
     ${shown.map(index => {
-      const entries = person.records[index];
+      const entries = records[index];
       const questions = entries.map((entry, j) => recordQuestion(entry, index, j));
       const sharedImage = questions.every(question => question.image === questions[0].image);
       return `<section class="report-set"><h2>ชุดที่ ${index + 1}${sharedImage ? ' · ' + questions[0].title : ''}</h2>
@@ -380,6 +363,7 @@ function report(onlySet) {
     }).join('')}</article>`);
   button('back', testMenu);
   button('all', () => report());
+  if (app.querySelector('#archive')) button('archive', () => report(undefined, true));
   button('print', async () => {
     await Promise.all([...app.querySelectorAll('.report img')].map(img => img.decode().catch(() => {})));
     window.print();
