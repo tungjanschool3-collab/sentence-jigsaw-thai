@@ -120,22 +120,21 @@ const languageRevisions = {
   '17.3': 'คุณครู|สามคน|ยืน|ทางขวา|ของเสาธง|และ|มองไปยัง|กลุ่มนักเรียน|ที่เข้าแถว|อยู่เบื้องหน้า'
 };
 
-// Each pair identifies two interchangeable parts of a coordinated phrase.
-const interchangeableParts = {
-  '4.3': [[2, 4]],
-  '11.3': [[3, 5]], '16.2': [[5, 7]]
+// Positions in the model sentence, in another order that fits the image and the locked tiles.
+const alternatePositions = {
+  '3.1': [0, 1, 2, 6, 3, 4, 5, 7, 8, 9],
+  '4.3': [0, 1, 4, 3, 2, 5, 6, 7, 8, 9],
+  '8.2': [0, 1, 2, 3, 4, 5, 6, 9, 8, 7],
+  '9.1': [0, 1, 2, 3, 5, 4, 6, 7, 8, 9],
+  '11.3': [0, 1, 2, 5, 4, 3, 6, 7, 8, 9],
+  '13.1': [0, 1, 2, 3, 4, 5, 9, 7, 8, 6],
+  '16.2': [0, 1, 2, 3, 4, 7, 6, 5, 8, 9]
 };
 
 function reviewedQuestion(question, key) {
   const revised = reviseQuestion(question, languageRevisions[key]);
-  const parts = interchangeableParts[key];
-  if (!parts) return revised;
-  const alternatives = parts.map(([first, second]) => {
-    const order = [...revised.answer];
-    [order[first], order[second]] = [order[second], order[first]];
-    return order;
-  });
-  return {...revised, alternatives};
+  const alternate = alternatePositions[key];
+  return alternate ? {...revised, alternatives: [alternate.map(position => revised.answer[position])]} : revised;
 }
 
 const tests = revisionTwoTests.map((group, set) => group.map((question, index) =>

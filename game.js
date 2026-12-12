@@ -137,7 +137,13 @@ function puzzle(question, {stage, set, next}) {
   const draftKey = training ? (stage === 3 ? 'practice-v3-' : 'practice-v2-') + stage : testDraftKey(set, next);
   const initial = () => question.answer.map((id, index) => question.locks.includes(index) ? id : null);
   const draft = student().drafts[draftKey];
-  let positions = training ? draft?.positions ?? initial() : draft ?? initial();
+  const savedPositions = training ? draft?.positions : draft;
+  const placed = Array.isArray(savedPositions) ? savedPositions.filter(id => id !== null) : [];
+  const validDraft = Array.isArray(savedPositions) && savedPositions.length === question.answer.length &&
+    placed.every(id => question.answer.includes(id)) &&
+    new Set(placed).size === placed.length &&
+    question.locks.every(index => savedPositions[index] === question.answer[index]);
+  let positions = validDraft ? savedPositions : initial();
   let lives = draft?.lives ?? 3;
   let helps = draft?.helps ?? 3;
   let picked = null;
@@ -287,7 +293,8 @@ function puzzle(question, {stage, set, next}) {
     }
     student().records[set] ??= [];
     student().records[set].push({positions: [...positions], score: correct ? 2 : 0, revision: 3, date: new Date().toISOString()});
-    delete student().drafts[draftKey];
+    delete student().drafts['test-v2-' + set];
+    delete student().drafts['test-v3-' + set];
     save();
     if (next === 2) {
       chime(student().records[set].every(record => record.score === 2));
