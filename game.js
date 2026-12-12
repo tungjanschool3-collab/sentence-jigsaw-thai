@@ -1,0 +1,283 @@
+'use strict';
+
+const app = document.querySelector('#app');
+const key = 'thai-sentence-jigsaw-v1';
+let state = {profiles: {}, sound: true};
+try { state = JSON.parse(localStorage.getItem(key)) || state; } catch {}
+let active = null;
+let audio;
+const student = () => state.profiles[active];
+const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({
+  '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+}[char]));
+const save = () => {
+  try { localStorage.setItem(key, JSON.stringify(state)); }
+  catch { document.querySelector('#account').textContent = 'บันทึกบนเครื่องไม่ได้ กรุณาพิมพ์ผลก่อนปิดเกม'; }
+};
+const sound = document.querySelector('#sound');
+function soundLabel() { sound.textContent = state.sound ? '🔊 เปิดเสียง' : '🔇 ปิดเสียง'; }
+sound.onclick = () => { state.sound = !state.sound; soundLabel(); save(); };
+soundLabel();
+
+function chime(correct) {
+  if (!state.sound || !window.AudioContext) return;
+  try {
+    audio ??= new AudioContext();
+    const now = audio.currentTime;
+    audio.resume().catch(() => {});
+    (correct ? [523, 659, 784] : [330, 247]).forEach((note, index) => {
+      const oscillator = audio.createOscillator();
+      const volume = audio.createGain();
+      const start = now + index * 0.13;
+      oscillator.frequency.value = note;
+      volume.gain.setValueAtTime(0.1, start);
+      volume.gain.exponentialRampToValueAtTime(0.001, start + 0.21);
+      oscillator.connect(volume).connect(audio.destination);
+      oscillator.start(start);
+      oscillator.stop(start + 0.22);
+    });
+  } catch {}
+}
+
+function button(id, action) { app.querySelector('#' + id).onclick = action; }
+function items(selector, action) {
+  app.querySelectorAll(selector).forEach(el => el.onclick = () => action(Number(el.dataset.index)));
+}
+function page(markup) {
+  app.innerHTML = markup;
+  document.querySelector('#account').textContent = active ? student().name : '';
+  window.scrollTo(0, 0);
+}
+document.querySelector('#home').onclick = () => active ? menu() : login();
+
+function login() {
+  page(`<section class="welcome"><div class="hero"><span class="tag">ภาษาไทย · ป.6</span>
+    <h1>จิ๊กซอว์<br>ประโยคจากภาพ</h1><p>ดูภาพ ลากป้ายคำ แล้วต่อเป็นประโยค</p>
+    <div class="demo"><span>นักเรียน</span><span>ปลูก</span><span>ต้นกล้า</span></div></div>
+    <form class="panel" id="join"><h2>เริ่มเล่น</h2>
+    <label>ชื่อ–นามสกุล <input name="name" maxlength="90" required autocomplete="off"></label>
+    <div class="fields"><label>ชั้น <input name="room" maxlength="24" placeholder="ป.6/1"></label>
+    <label>เลขที่ <input name="number" maxlength="8" inputmode="numeric"></label></div>
+    <label>สถานศึกษา (ถ้ามี) <input name="school" maxlength="100" placeholder="ใช้ในรายงาน PDF"></label><button class="primary" type="submit">เข้าเกม →</button>
+    <p class="small">เกมเก็บชื่อและผลไว้ในเบราว์เซอร์ของเครื่องนี้</p></form></section>`);
+  app.querySelector('#join').onsubmit = event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const {name, room, number, school} = Object.fromEntries(new FormData(form));
+    if (!name.trim()) { form.elements.name.focus(); return; }
+    active = JSON.stringify([name.trim().replace(/\s+/g, ' '), room.trim(), number.trim()]);
+    state.profiles[active] ??= {name: name.trim(), room: room.trim(), number: number.trim(), passed: 0, records: {}, drafts: {}};
+    if (school.trim()) student().school = school.trim();
+    menu();
+    save();
+  };
+}
+
+function menu() {
+  const records = Object.values(student().records);
+  const completed = records.filter(entries => entries.length === 3).length;
+  page(`<section class="panel intro"><span class="tag">ห้องเรียนภาษาไทย</span>
+    <h1>พร้อมต่อประโยคหรือยัง?</h1><p>สวัสดี ${escapeHtml(student().name)} เลือกกิจกรรมที่อยากทำได้เลย</p></section>
+    <div class="grid menu">
+    <button id="practice" class="card"><span>🧩</span><strong>ฝึกต่อประโยค</strong><small>ผ่านแล้ว ${student().passed} / 4 ด่าน</small></button>
+    <button id="tests" class="card"><span>📝</span><strong>เลือกชุดทดสอบ</strong><small>ทำครบแล้ว ${completed} / 10 ชุด</small></button>
+    <button id="results" class="card"><span>📊</span><strong>ดูผลของฉัน</strong><small>ดูคะแนนและพิมพ์รายงาน PDF</small></button></div>
+    <button id="exit" class="quiet">จบการใช้งาน</button>`);
+  button('practice', practiceMenu);
+  button('tests', testMenu);
+  button('results', () => report());
+  button('exit', () => { active = null; login(); });
+}
+
+function practiceMenu() {
+  page(`<button id="back" class="quiet">← หน้าหลัก</button><h1>ด่านฝึกต่อประโยค</h1>
+    <div class="grid">${practice.map((item, index) => `<button class="card stage" data-index="${index}" ${index > student().passed ? 'disabled' : ''}>
+    <small>ด่าน ${index + 1}</small><strong>${item.name}</strong><small>${index < student().passed ? 'ผ่านแล้ว · ฝึกซ้ำได้' : index === student().passed ? 'เริ่มด่านนี้' : '🔒 ผ่านด่านก่อนหน้าเพื่อเปิด'}</small></button>`).join('')}</div>`);
+  button('back', menu);
+  items('.stage', index => puzzle(practice[index], {stage: index}));
+}
+
+function testMenu() {
+  page(`<button id="back" class="quiet">← หน้าหลัก</button><h1>เลือกชุดทดสอบ</h1><p>เลือกได้ 10 ชุด ชุดละ 3 ข้อ</p>
+    <div class="grid">${tests.map(([item], index) => {
+      const count = student().records[index]?.length ?? 0;
+      return `<button class="card set" data-index="${index}"><img src="${item.image}" alt="" loading="lazy">
+        <small>ชุดที่ ${index + 1}</small><strong>${item.title}</strong><small>${count === 3 ? '✓ ทำครบแล้ว · ดูผล' : count || student().drafts['test-' + index] ? 'ทำต่อ · ' + count + '/3 ข้อ' : 'เริ่มทำ'}</small></button>`;
+    }).join('')}</div>`);
+  button('back', menu);
+  items('.set', startTest);
+}
+
+function startTest(set) {
+  const next = student().records[set]?.length ?? 0;
+  if (next === 3) { report(set); return; }
+  puzzle(tests[set][next], {set, next});
+}
+
+function puzzle(question, {stage, set, next}) {
+  const training = stage !== undefined;
+  const draftKey = training ? 'stage-' + stage : 'test-' + set;
+  const initial = () => question.answer.map((id, index) => question.locks.includes(index) ? id : null);
+  let positions = student().drafts[draftKey] ?? initial();
+  let picked = null;
+  let passed = false;
+  page(`<button id="back" class="quiet">← ${training ? 'ด่านฝึก' : 'เลือกชุดทดสอบ'}</button>
+    <div class="puzzle"><section class="panel scene"><span class="tag">${training ? 'ด่านฝึก ' + (stage + 1) : 'ชุดที่ ' + (set + 1) + ' · ข้อ ' + (next + 1) + '/3'}</span>
+    <h1>${training ? question.name : question.title}</h1>
+    <img src="${question.image}" alt="ภาพประกอบเรื่อง${question.title}">
+    ${training ? '' : `<p class="small">${question.origin}</p>`}</section>
+    <section class="panel board"><h2>เรียงป้ายคำให้ตรงกับภาพ</h2>
+    <p>ลากป้ายหรือคลิกป้ายแล้วเลือกช่อง ${question.locks.length ? 'ช่อง 🔒 มีคำกำหนดไว้แล้ว' : ''}</p>
+    <div id="slots" class="slots" aria-label="ช่องคำตอบ"></div>
+    <h3>ป้ายคำ</h3><div id="bank" class="bank" aria-label="กองป้ายคำ"></div>
+    <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
+    <div class="actions"><button id="reset" class="quiet">คืนป้าย</button>
+    <button id="send" class="primary">ส่งคำตอบ</button></div></section></div>`);
+  button('back', training ? practiceMenu : testMenu);
+
+  const slots = app.querySelector('#slots');
+  const bank = app.querySelector('#bank');
+  const feedback = app.querySelector('#feedback');
+  const send = app.querySelector('#send');
+  const reset = app.querySelector('#reset');
+  const label = id => `<small>${id + 1}</small> ${escapeHtml(question.words[id])}`;
+
+  function paint() {
+    slots.innerHTML = positions.map((id, index) => {
+      const locked = question.locks.includes(index);
+      return `<button class="slot ${picked !== null && picked === id ? 'picked' : ''}" data-index="${index}"
+        aria-label="ลำดับที่ ${index + 1} ${id === null ? 'ว่าง' : escapeHtml(question.words[id])}"
+        ${locked || passed ? 'disabled' : ''}><span class="ordinal">${index + 1}${locked ? ' 🔒' : ''}</span>
+        <span ${id !== null && !locked && !passed ? 'draggable="true" data-word="' + id + '"' : ''}>${id === null ? 'วางป้าย' : label(id)}</span></button>`;
+    }).join('');
+    bank.innerHTML = question.words.map((_, id) => positions.includes(id) ? '' :
+      `<button class="tile ${picked === id ? 'picked' : ''}" data-word="${id}" draggable="true" aria-pressed="${picked === id}">${label(id)}</button>`).join('')
+      + '<button id="return" class="quiet">คืนป้ายที่เลือกกลับกอง</button>';
+    slots.querySelectorAll('.slot').forEach(el => el.onclick = () => {
+      const index = Number(el.dataset.index);
+      if (picked !== null) move(picked, index);
+      else if (positions[index] !== null) select(positions[index]);
+    });
+    bank.querySelectorAll('.tile').forEach(el => el.onclick = () => select(Number(el.dataset.word)));
+    const returnTile = app.querySelector('#return');
+    returnTile.disabled = picked === null || !positions.includes(picked) || passed;
+    returnTile.onclick = () => move(picked, null);
+  }
+  function select(id) {
+    picked = picked === id ? null : id;
+    paint();
+    (app.querySelector('.picked') || app.querySelector('[data-word="' + id + '"]'))?.focus();
+  }
+  function move(id, target) {
+    if (passed || !Number.isInteger(id) || id < 0 || id >= question.words.length || question.locks.includes(target)) return;
+    const previous = positions.indexOf(id);
+    if (question.locks.includes(previous)) return;
+    if (previous >= 0) positions[previous] = target === null ? null : positions[target];
+    if (target !== null) positions[target] = id;
+    picked = null;
+    storeDraft();
+    paint();
+    if (target !== null) slots.querySelector('[data-index="' + target + '"]').focus();
+  }
+  function storeDraft() {
+    student().drafts[draftKey] = positions;
+    save();
+    feedback.textContent = '';
+    feedback.className = 'feedback';
+  }
+  app.querySelector('.board').ondragstart = event => {
+    const tile = event.target.closest('[data-word]');
+    if (tile) event.dataTransfer.setData('text/plain', tile.dataset.word);
+  };
+  app.querySelector('.board').ondragover = event => {
+    if (event.target.closest('.slot:not(:disabled), #bank')) event.preventDefault();
+  };
+  app.querySelector('.board').ondrop = event => {
+    event.preventDefault();
+    const word = event.dataTransfer.getData('text/plain');
+    if (!/^\d+$/.test(word)) return;
+    const slot = event.target.closest('.slot:not(:disabled)');
+    if (slot || event.target.closest('#bank')) move(Number(word), slot ? Number(slot.dataset.index) : null);
+  };
+  reset.onclick = () => { positions = initial(); picked = null; storeDraft(); paint(); };
+  send.onclick = () => {
+    if (positions.includes(null)) {
+      feedback.textContent = 'วางป้ายให้ครบทุกช่องก่อนส่ง';
+      return;
+    }
+    const correct = positions.every((id, index) => id === question.answer[index]);
+    if (training) {
+      chime(correct);
+      feedback.className = 'feedback ' + (correct ? 'success' : 'retry');
+      feedback.textContent = correct ? '✓ เรียงได้ถูกต้อง' : 'ลองอ่านอีกครั้ง · ' + question.hint;
+      if (!correct) return;
+      passed = true;
+      student().passed = Math.max(student().passed, stage + 1);
+      delete student().drafts[draftKey];
+      save();
+      paint();
+      reset.disabled = true;
+      send.textContent = stage < practice.length - 1 ? 'ด่านต่อไป →' : 'เลือกชุดทดสอบ →';
+      send.onclick = () => stage < practice.length - 1
+        ? puzzle(practice[stage + 1], {stage: stage + 1}) : testMenu();
+      return;
+    }
+    student().records[set] ??= [];
+    student().records[set].push({positions: [...positions], score: correct ? 2 : 0, date: new Date().toISOString()});
+    delete student().drafts[draftKey];
+    save();
+    if (next === 2) {
+      chime(student().records[set].every(record => record.score === 2));
+      report(set);
+    } else {
+      passed = true;
+      paint();
+      reset.disabled = true;
+      feedback.textContent = '✓ บันทึกคำตอบแล้ว';
+      send.textContent = 'ข้อต่อไป →';
+      send.onclick = () => startTest(set);
+    }
+  };
+  paint();
+}
+
+function report(onlySet) {
+  const person = student();
+  const complete = Object.keys(person.records).map(Number).filter(index => person.records[index].length === 3);
+  const shown = onlySet === undefined ? complete : [onlySet];
+  const allowed = onlySet === undefined ? complete.length === tests.length : complete.includes(onlySet);
+  const sum = index => person.records[index].reduce((total, entry) => total + entry.score, 0);
+  const total = shown.reduce((value, index) => value + sum(index), 0);
+  const date = entry => new Intl.DateTimeFormat('th-TH', {dateStyle: 'medium', timeStyle: 'short'}).format(new Date(entry.date));
+  const sentence = (question, order) => escapeHtml(order.map(id => question.words[id]).join(' '));
+  page(`<div class="actions screen-only"><button id="back" class="quiet">← เลือกชุดทดสอบ</button>
+    <button id="all" class="quiet">ดูผลทุกชุด</button>
+    <button id="print" class="primary" ${allowed ? '' : 'disabled'}>พิมพ์ / บันทึก PDF</button></div>
+    ${onlySet === undefined && !allowed ? '<p class="screen-only">ทำครบทั้ง 10 ชุดเพื่อออกรายงานรวม หรือเปิดรายงานรายชุดที่ทำครบแล้ว</p>' : ''}
+    <article class="panel report ${onlySet === undefined ? 'report-all' : ''}"><div class="report-head">${person.school ? `<p><strong>${escapeHtml(person.school)}</strong></p>` : ''}<p>กลุ่มสาระการเรียนรู้ภาษาไทย · ชั้นประถมศึกษาปีที่ 6</p>
+    <h1>รายงานผลการเรียงประโยคจากภาพ</h1><p>${onlySet === undefined ? 'สรุปทุกชุดที่ทำครบ' : 'รายงานชุดที่ ' + (onlySet + 1)}</p></div>
+    <p><strong>ชื่อ–นามสกุล</strong> ${escapeHtml(person.name)} &nbsp; <strong>ชั้น</strong> ${escapeHtml(person.room || '—')} &nbsp;
+    <strong>เลขที่</strong> ${escapeHtml(person.number || '—')}</p>
+    <p class="score">คะแนนรวม ${total} / ${shown.length * 6}</p>
+    ${shown.length ? `<table><thead><tr><th>ชุด</th><th>หัวข้อ</th><th>คะแนน / 6</th></tr></thead><tbody>
+    ${shown.map(index => `<tr><td>${index + 1}</td><td>${tests[index][0].title}</td><td>${sum(index)}</td></tr>`).join('')}</tbody></table>` : '<p>ยังไม่มีชุดที่ทำครบ</p>'}
+    ${shown.map(index => `<section class="report-set"><h2>ชุดที่ ${index + 1} · ${tests[index][0].title}</h2>
+      <img src="${tests[index][0].image}" alt="ภาพประกอบเรื่อง${tests[index][0].title}">
+      ${person.records[index].map((entry, j) => {
+        const question = tests[index][j];
+        return `<div class="review"><h3>ข้อ ${j + 1} · ${entry.score}/2 คะแนน · ${entry.score ? 'ถูกต้อง' : 'ควรทบทวน'}</h3>
+          <p class="small">${question.origin} · ${date(entry)}</p>
+          <p><strong>คำตอบที่ส่ง</strong> ${sentence(question, entry.positions)}</p>
+          <p><strong>เฉลย</strong> ${sentence(question, question.answer)}</p></div>`;
+      }).join('')}</section>`).join('')}</article>`);
+  button('back', testMenu);
+  button('all', () => report());
+  button('print', async () => {
+    await Promise.all([...app.querySelectorAll('.report img')].map(img => img.decode().catch(() => {})));
+    window.print();
+  });
+}
+
+login();
+
+
