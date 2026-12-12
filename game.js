@@ -75,8 +75,8 @@ function login() {
 }
 
 function menu() {
-  const records = Object.values(currentRecords());
-  const completed = records.filter(entries => entries.length === 3).length;
+  const records = currentRecords();
+  const completed = tests.filter((group, index) => records[index]?.length === group.length).length;
   page(`<section class="panel intro"><span class="tag">ห้องเรียนภาษาไทย</span>
     <h1>พร้อมต่อประโยคหรือยัง?</h1><p>สวัสดี ${escapeHtml(student().name)} เลือกกิจกรรมที่อยากทำได้เลย</p></section>
     <div class="grid menu">
@@ -110,13 +110,14 @@ function testMenu() {
       <small>${status}</small></button>`;
   });
   page(`<button id="back" class="quiet">← หน้าหลัก</button><h1>เลือกชุดทดสอบ</h1>
-    <p>${tests.length} ชุด ชุดละ 3 ข้อ · ใช้ภาพละ 1 ข้อ</p>
+    <p>${tests.length} ชุด · ${tests.flat().length} ข้อ · ใช้ภาพละ 1 ข้อ</p>
     <div class="grid">${cards.join('')}</div>`);
   button('back', menu);
   items('.set', startTest);
 }
 
 function quizDraftKey(set, index) {
+  if (set >= establishedTests.length) return 'school-expansion-set-' + set;
   if (tests[set][index] !== secondTeacherTests[set][index]) return 'teacher-latest-set-' + set;
   if (tests[set][index] !== firstTeacherTests[set][index]) return 'teacher-final-set-' + set;
   return (tests[set][index] !== firstUniqueTests[set][index] ? 'revised-set-' : 'unique-set-') + set;
@@ -145,7 +146,7 @@ function puzzle(question, {stage, set, next}) {
   let picked = null;
   let passed = training && lives === 0;
   page(`<button id="back" class="quiet">← ${training ? 'ด่านฝึก' : 'เลือกชุดทดสอบ'}</button>
-    <div class="puzzle"><section class="panel scene"><span class="tag">${training ? 'ด่านฝึก ' + (stage + 1) : 'ชุดที่ ' + (set + 1) + ' · ข้อ ' + (next + 1) + '/3'}</span>
+    <div class="puzzle"><section class="panel scene"><span class="tag">${training ? 'ด่านฝึก ' + (stage + 1) : 'ชุดที่ ' + (set + 1) + ' · ข้อ ' + (next + 1) + '/' + tests[set].length}</span>
     <h1>${training ? question.name : question.title}</h1>
     <img src="${question.image}" alt="ภาพประกอบเรื่อง${question.title}">
     ${training ? '' : `<p class="small">${question.origin}</p>`}</section>
@@ -291,7 +292,7 @@ function puzzle(question, {stage, set, next}) {
     delete student().drafts['unique-set-' + set];
     delete student().drafts['revised-set-' + set];
     delete student().drafts['teacher-final-set-' + set];
-    delete student().drafts['teacher-latest-set-' + set];
+    delete student().drafts[draftKey];
     save();
     if (entries.length === tests[set].length) {
       chime(entries.every((record, index) => recordScore(record, set, index) === 2));
@@ -337,7 +338,7 @@ function answerText(question, order) {
 function report(onlySet, archive = false) {
   const person = student();
   const records = archive ? person.records : currentRecords();
-  const complete = Object.keys(records).map(Number).filter(index => records[index].length === 3);
+  const complete = Object.keys(records).map(Number).filter(index => records[index].length === (archive ? 3 : tests[index]?.length));
   const shown = archive ? Object.keys(records).map(Number) : onlySet === undefined ? complete : [onlySet];
   const allowed = archive ? shown.length > 0 : onlySet === undefined ? complete.length === tests.length : complete.includes(onlySet);
   const sum = index => records[index].reduce((total, entry, j) => total + recordScore(entry, index, j), 0);

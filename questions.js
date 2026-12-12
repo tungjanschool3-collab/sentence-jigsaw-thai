@@ -222,10 +222,17 @@ const latestSentences = {
   'scene-1.webp': 'เด็ก ๆ|ร่วมแรง|ร่วมใจกัน|ปลูก|ต้นกล้า|และ|รดน้ำ|ใน|สวน|ของโรงเรียน'
 };
 
-const tests = secondTeacherTests.map(group => group.map(question => {
+const establishedTests = secondTeacherTests.map(group => group.map(question => {
   const sentence = latestSentences[question.image.split('/').at(-1)];
   return sentence ? {...reviseQuestion(question, sentence), alternatives: []} : question;
 }));
+
+const tests = [
+  ...establishedTests,
+  newSchoolQuestions.slice(0, 3),
+  newSchoolQuestions.slice(3, 6),
+  newSchoolQuestions.slice(6)
+];
 
 const practice = [
   {...fromSentence(source[0], 'นักเรียน|ปลูก|ต้นกล้า', [2, 0, 1]), name: 'ใครทำอะไร', hint: 'ใครเป็นคนปลูกในภาพ?'},
