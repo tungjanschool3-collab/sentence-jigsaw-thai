@@ -79,10 +79,11 @@ function menu() {
   page(`<section class="panel intro"><span class="tag">ห้องเรียนภาษาไทย</span>
     <h1>พร้อมต่อประโยคหรือยัง?</h1><p>สวัสดี ${escapeHtml(student().name)} เลือกกิจกรรมที่อยากทำได้เลย</p></section>
     <div class="grid menu">
-    <button id="practice" class="card"><span>🧩</span><strong>ฝึกต่อประโยค</strong><small>ผ่านแล้ว ${student().passed} / 4 ด่าน</small></button>
+    <button id="grammar" class="card"><span>📖</span><strong>เรียนรู้และแยกประโยค</strong><small>ตัวอย่าง 6 ส่วน · แบบฝึก 5 ข้อ</small></button><button id="practice" class="card"><span>🧩</span><strong>ฝึกต่อประโยค</strong><small>ผ่านแล้ว ${student().passed} / 4 ด่าน</small></button>
     <button id="tests" class="card"><span>📝</span><strong>เลือกชุดทดสอบ</strong><small>ทำครบแล้ว ${completed} / 10 ชุด</small></button>
     <button id="results" class="card"><span>📊</span><strong>ดูผลของฉัน</strong><small>ดูคะแนนและพิมพ์รายงาน PDF</small></button></div>
     <button id="exit" class="quiet">จบการใช้งาน</button>`);
+  button('grammar', grammarLesson);
   button('practice', practiceMenu);
   button('tests', testMenu);
   button('results', () => report());
@@ -279,5 +280,3 @@ function report(onlySet) {
 }
 
 login();
-
-
