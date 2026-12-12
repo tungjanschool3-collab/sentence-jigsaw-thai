@@ -143,7 +143,7 @@ function testDraftKey(set, index, legacy) {
 
 function puzzle(question, {stage, set, next, legacy}) {
   const training = stage !== undefined;
-  const draftKey = training ? (stage === 3 ? 'practice-v3-' : 'practice-v2-') + stage : testDraftKey(set, next, legacy);
+  const draftKey = training ? (stage === 1 || stage === 3 ? 'practice-v3-' : 'practice-v2-') + stage : testDraftKey(set, next, legacy);
   const initial = () => question.answer.map((id, index) => question.locks.includes(index) ? id : null);
   const draft = student().drafts[draftKey];
   const savedPositions = training ? draft?.positions : draft;
