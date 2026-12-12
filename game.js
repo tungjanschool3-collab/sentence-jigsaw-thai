@@ -102,7 +102,7 @@ function practiceMenu() {
 function testMenu() {
   const cards = tests.map((group, index) => {
     const count = currentRecords()[index]?.length ?? 0;
-    const draft = student().drafts['unique-set-' + index];
+    const draft = student().drafts[quizDraftKey(index, count)];
     const status = count === group.length ? '✓ ทำครบแล้ว · ดูผล' :
       count || draft ? 'ทำต่อ · ' + count + '/' + group.length + ' ข้อ' : 'เริ่มทำ';
     return `<button class="card set" data-index="${index}"><img src="${group[0].image}" alt="" loading="lazy">
@@ -116,6 +116,10 @@ function testMenu() {
   items('.set', startTest);
 }
 
+function quizDraftKey(set, index) {
+  return (tests[set][index] !== firstUniqueTests[set][index] ? 'revised-set-' : 'unique-set-') + set;
+}
+
 function startTest(set) {
   const next = currentRecords()[set]?.length ?? 0;
   if (next === tests[set].length) { report(set); return; }
@@ -124,7 +128,7 @@ function startTest(set) {
 
 function puzzle(question, {stage, set, next}) {
   const training = stage !== undefined;
-  const draftKey = training ? (stage === 1 || stage === 3 ? 'practice-v3-' : 'practice-v2-') + stage : 'unique-set-' + set;
+  const draftKey = training ? (stage === 1 || stage === 3 ? 'practice-v3-' : 'practice-v2-') + stage : quizDraftKey(set, next);
   const initial = () => question.answer.map((id, index) => question.locks.includes(index) ? id : null);
   const draft = student().drafts[draftKey];
   const savedPositions = training ? draft?.positions : draft;
@@ -281,8 +285,9 @@ function puzzle(question, {stage, set, next}) {
       return;
     }
     const entries = currentRecords()[set] ??= [];
-    entries.push({positions: [...positions], revision: 5, date: new Date().toISOString()});
-    delete student().drafts[draftKey];
+    entries.push({positions: [...positions], revision: 6, date: new Date().toISOString()});
+    delete student().drafts['unique-set-' + set];
+    delete student().drafts['revised-set-' + set];
     save();
     if (entries.length === tests[set].length) {
       chime(entries.every((record, index) => recordScore(record, set, index) === 2));
@@ -308,7 +313,8 @@ function isCorrectAnswer(question, positions) {
 }
 
 function recordQuestion(entry, set, index) {
-  const groups = entry.revision === 5 ? tests : entry.revision === 4 ? mixedTests :
+  const groups = entry.revision === 6 ? tests : entry.revision === 5 ? firstUniqueTests :
+    entry.revision === 4 ? mixedTests :
     entry.revision === 3 ? reviewedTests :
     entry.revision === 2 ? revisionTwoTests : previousTests;
   return groups[set][index];

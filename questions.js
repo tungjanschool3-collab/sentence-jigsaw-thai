@@ -172,9 +172,37 @@ const uniqueQuestions = reviewedTests.map(([question], index) => {
   return question;
 });
 
-const tests = Array.from({length: uniqueQuestions.length / 3}, (_, index) =>
+const firstUniqueTests = Array.from({length: uniqueQuestions.length / 3}, (_, index) =>
   uniqueQuestions.slice(index * 3, index * 3 + 3)
 );
+
+const requestedSentences = {
+  'scene-1.webp': 'นักเรียน|ช่วยกัน|ปลูก|ต้นกล้า|ใน|โรงเรียน|แล้ว|รดน้ำ|ให้ต้นกล้า|ที่เพิ่งปลูก',
+  'scene-library.webp': 'เด็กหญิง|ที่นั่งอยู่|ริม|หน้าต่าง|กำลัง|อ่าน|หนังสือ|นิทาน|อยู่ใน|ห้องสมุด',
+  'scene-crosswalk.webp': 'เด็กชาย|จับมือ|หญิงสูงอายุ|เพื่อ|พา|เธอ|ข้ามถนน|ตรง|ทางม้าลาย|อย่างระมัดระวัง',
+  'scene-flag.webp': 'นักเรียน|ยืน|เข้าแถว|เคารพ|ธงชาติ|อย่าง|เป็น|ระเบียบ|ที่หน้า|เสาธง',
+  'scene-classroom.webp': 'นักเรียน|ชั้น| ป.6 |ช่วย|กัน|ทำ|ความสะอาด|ห้องเรียน|อย่าง|ขยันขันแข็ง',
+  'scene-cooking.webp': 'ครอบครัว|ของฉัน|ช่วยกัน|เตรียม|อาหาร|และ|จัดโต๊ะ|ใน|ห้องครัว|อย่างมีความสุข',
+  'scene-beach.webp': 'เด็ก|สองคน|ช่วยกัน|เก็บ|ขยะพลาสติก|ริมชายหาด|ใส่|ถุงดำ|เพื่อ|รักษาสิ่งแวดล้อมให้สะอาด',
+  'scene-alms.webp': 'นักเรียน|และผู้ปกครอง|ร่วมกัน|นำ|อาหาร|มา|ใส่บาตร|พระภิกษุสงฆ์|ที่|ลานวัด',
+  'scene-10.webp': 'นักเรียน|ยืน|เข้าแถว|รอ|รับ|อาหารกลางวัน|อย่าง|เป็นระเบียบ|ใน|โรงอาหาร',
+  'scene-8.webp': 'เด็ก|สองคน|นั่ง|รับประทาน|อาหารว่าง|และ|ดื่มน้ำ|บนเสื่อ|ใต้|ต้นไม้ใหญ่',
+  'scene-vegetable-garden.webp': 'นักเรียนสองคน|ช่วยกัน|ดูแล|แปลงผักสวนครัว|ของโรงเรียน|โดย|รดน้ำผัก|และ|เก็บผักใส่ตะกร้า|อย่างขยันขันแข็ง',
+  'scene-6.webp': 'นักเรียน|ช่วยกัน|กวาด|ใบไม้แห้ง|ที่ร่วงหล่น|อยู่ใต้ต้นไม้|ใน|บริเวณโรงเรียน|จน|สะอาดเรียบร้อย',
+  'scene-3.webp': 'เด็กชาย|นั่งอ่าน|หนังสือ|ที่โต๊ะ|ใน|ห้องเรียน|อย่างตั้งใจ|เพื่อ|ทบทวน|บทเรียน'
+};
+
+const tests = firstUniqueTests.map(group => group.map(question => {
+  const imageName = question.image.split('/').at(-1);
+  const sentence = requestedSentences[imageName];
+  if (!sentence) return question;
+  const revised = reviseQuestion(question, sentence);
+  // Old alternatives refer to the old sentence; only keep word orders reviewed for the new text.
+  const alternatives = imageName === 'scene-3.webp'
+    ? [[0, 1, 2, 6, 3, 4, 5, 7, 8, 9].map(position => revised.answer[position])]
+    : [];
+  return {...revised, alternatives};
+}));
 
 const practice = [
   {...fromSentence(source[0], 'นักเรียน|ปลูก|ต้นกล้า', [2, 0, 1]), name: 'ใครทำอะไร', hint: 'ใครเป็นคนปลูกในภาพ?'},
