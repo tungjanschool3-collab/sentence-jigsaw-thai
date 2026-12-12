@@ -192,7 +192,7 @@ const requestedSentences = {
   'scene-3.webp': 'เด็กชาย|นั่งอ่าน|หนังสือ|ที่โต๊ะ|ใน|ห้องเรียน|อย่างตั้งใจ|เพื่อ|ทบทวน|บทเรียน'
 };
 
-const tests = firstUniqueTests.map(group => group.map(question => {
+const firstTeacherTests = firstUniqueTests.map(group => group.map(question => {
   const imageName = question.image.split('/').at(-1);
   const sentence = requestedSentences[imageName];
   if (!sentence) return question;
@@ -203,6 +203,18 @@ const tests = firstUniqueTests.map(group => group.map(question => {
     : [];
   return {...revised, alternatives};
 }));
+
+const teacherCorrections = {
+  'scene-1.webp': 'นักเรียน|ช่วยกัน|ปลูก|ต้นกล้า|แล้ว|รดน้ำ|ให้ต้นกล้า|ที่เพิ่งปลูก |ใน|โรงเรียน',
+  'scene-vegetable-garden.webp': 'นักเรียน|สองคน|ช่วยกัน|ดูแลและรดน้ำ|แปลงผัก|สวนครัว|ของโรงเรียน|ใน|ตอนเช้า|อย่างขยันขันแข็ง',
+  'scene-alms.webp': 'นักเรียน|และ|ผู้ปกครอง|ร่วมกัน|ตักบาตร|อาหารแห้ง|แด่|พระภิกษุสงฆ์|ในวันสำคัญ|ทางศาสนา',
+  'scene-flag.webp': 'นักเรียน|ทุกคน|ยืน|เข้าแถว|เคารพ|ธงชาติ|อย่าง|เป็นระเบียบ|ที่หน้า|เสาธง',
+  'scene-beach.webp': 'เด็ก|สองคน|ช่วยกัน|เก็บขยะ|พลาสติก|ริมชายหาด|ใส่ถุงดำ|เพื่อ|อนุรักษ์สิ่งแวดล้อม|ให้สะอาด'
+};
+
+const tests = firstTeacherTests.map(group => group.map(question =>
+  reviseQuestion(question, teacherCorrections[question.image.split('/').at(-1)])
+));
 
 const practice = [
   {...fromSentence(source[0], 'นักเรียน|ปลูก|ต้นกล้า', [2, 0, 1]), name: 'ใครทำอะไร', hint: 'ใครเป็นคนปลูกในภาพ?'},
