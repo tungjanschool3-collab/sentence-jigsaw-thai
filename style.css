@@ -121,3 +121,34 @@ button[hidden]{display:none}
 .welcome-banner{margin:0;min-width:0}
 .welcome-banner img{display:block;width:100%;height:auto;border-radius:22px;box-shadow:0 10px 26px #31267522}
 @media(max-width:780px){.welcome{margin-top:0;gap:16px}}
+
+@media screen{
+  :root{font-size:clamp(24px,2.15vw,28px)}
+  body{font-weight:600;line-height:1.5}
+  p,.small{color:#253650}
+  .small{font-size:.92rem}
+  button,.section-link,label,.feedback{font-weight:800}
+  input{font-weight:700}
+  .board h2,.grammar-hero h2,.remember h2{font-weight:800}
+  .board>p:not(.feedback),.remember li{font-size:1.04rem}
+  .tile,.slot{font-size:1.12rem;font-weight:800;line-height:1.32}
+  .tile small,.slot small,.ordinal{font-size:.9em;font-weight:800}
+  .slot{min-height:88px;padding:7px 5px}
+  .grammar-slot{min-height:52px;padding:8px}
+  .grammar-row strong{font-size:1.08rem;font-weight:800}
+  .grammar-mark{font-size:.95rem;font-weight:800}
+  .summary-answer,#solution p{font-size:1.12rem;font-weight:800}
+  #join label{margin-bottom:8px}
+  #join input{padding-block:7px}
+  #join .primary{margin-bottom:8px}
+  #join p:last-child{margin-bottom:0}
+}
+@media screen and (max-width:1180px){.slots{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media screen and (max-width:900px){.slots{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media screen and (max-width:520px){
+  .slots{grid-template-columns:repeat(2,minmax(0,1fr))}
+  header{padding-block:8px}
+  header .brand,header .quiet{padding-block:6px}
+  #join{padding:12px 16px}
+  #join h2{margin-bottom:8px}
+}
